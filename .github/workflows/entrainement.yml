@@ -9,7 +9,7 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   entrainer:
@@ -48,7 +48,17 @@ jobs:
         run: |
           python evaluer.py --modele run/modele_final.pt --donnees test.jsonl --n 300 | tee run/evaluation.txt
 
-      - name: Sauvegarder le modele
+      - name: Publier le modele dans le depot
+        run: |
+          mkdir -p models/modele1
+          cp run/modele_final.pt run/vocab.json run/evaluation.txt models/modele1/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models/modele1
+          git commit -m "Modele1 : run ${{ github.run_number }}" || echo "rien a publier"
+          git push
+
+      - name: Sauvegarder aussi en artefact
         uses: actions/upload-artifact@v4
         with:
           name: modele1-${{ github.run_number }}
