@@ -1,0 +1,59 @@
+name: entrainement-modele1
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Duree d'entrainement (minutes, max ~330 pour rester sous la limite de 6 h)"
+        default: "300"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  entrainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer PyTorch CPU
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Reprendre le dernier point de sauvegarde (cache)
+        uses: actions/cache@v4
+        with:
+          path: run
+          key: modele1-run-${{ github.run_number }}
+          restore-keys: |
+            modele1-run-
+
+      - name: Generer les donnees
+        run: |
+          python generer_donnees.py 60000 1 donnees.jsonl
+          python generer_donnees.py 300 999 test.jsonl
+
+      - name: Entrainer
+        run: |
+          python entrainer.py --donnees donnees.jsonl --sortie run --minutes "${{ github.event.inputs.minutes || '300' }}"
+
+      - name: Evaluer
+        run: |
+          python evaluer.py --modele run/modele_final.pt --donnees test.jsonl --n 300 | tee run/evaluation.txt
+
+      - name: Sauvegarder le modele
+        uses: actions/upload-artifact@v4
+        with:
+          name: modele1-${{ github.run_number }}
+          path: |
+            run/modele_final.pt
+            run/vocab.json
+            run/evaluation.txt
+          retention-days: 30
